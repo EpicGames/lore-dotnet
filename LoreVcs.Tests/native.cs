@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Xunit;
 using LoreVcs.Types;
@@ -518,32 +519,120 @@ public class LoreRepositoryStatusCommandTest : LoreBaseTest
 
 public class LoreFileCommandExtendedTest : LoreBaseTest
 {
+    // Upper bound on the diagnostic lines put into a failure message, so a
+    // DEBUG-level log stream cannot drown the CI output.
+    private const int MaxDiagnosticLines = 200;
+
+    // Records the LOG, ERROR and COMPLETE events of one call, prefixed with
+    // `phase`, so a failed assertion can say why lorelib returned non-zero.
+    // Events may arrive on lorelib's threads, hence the concurrent queue.
+    private static LoreEventCallbackConfig DiagnosticCallback(
+        string phase,
+        ConcurrentQueue<string> diagnostics,
+        Action<LoreEventFFI>? onEvent = null
+    )
+    {
+        return new LoreEventCallbackConfig
+        {
+            Func = (LoreEventFFI loreEvent, ulong userContext) =>
+            {
+                switch (loreEvent.Tag)
+                {
+                    case LoreEventTag.LOG:
+                        var log = loreEvent.GetData<LoreLogEventDataFFI>();
+                        diagnostics.Enqueue(
+                            $"[{phase}] LOG {log.Level} {log.Location}: {log.Message}"
+                        );
+                        break;
+                    case LoreEventTag.ERROR:
+                        var error = loreEvent.GetData<LoreErrorEventDataFFI>();
+                        diagnostics.Enqueue(
+                            $"[{phase}] ERROR type={error.ErrorType}: {error.ErrorInner}"
+                        );
+                        break;
+                    case LoreEventTag.COMPLETE:
+                        var complete = loreEvent.GetData<LoreCompleteEventDataFFI>();
+                        var detail = complete.Error;
+                        var trace = string.Join(
+                            " <- ",
+                            detail.TraceLocations.Select(l => $"{l.File}:{l.Line}")
+                        );
+                        diagnostics.Enqueue(
+                            $"[{phase}] COMPLETE status={complete.Status} "
+                                + $"code={detail.ErrorCode} message=\"{detail.Message}\" "
+                                + $"trace=[{trace}]"
+                        );
+                        break;
+                }
+                onEvent?.Invoke(loreEvent);
+            },
+        };
+    }
+
+    private string FailureReport(string what, int result, ConcurrentQueue<string> diagnostics) =>
+        FailureReport($"{what} returned {result}, expected 0.", diagnostics);
+
+    // `headline` states what went wrong; the rest is the context collected so
+    // far, so every assertion in a test can carry the same report.
+    private string FailureReport(string headline, ConcurrentQueue<string> diagnostics)
+    {
+        var lines = diagnostics.ToArray();
+        var shown = lines.Skip(Math.Max(0, lines.Length - MaxDiagnosticLines));
+        return string.Join(
+            Environment.NewLine,
+            new[]
+            {
+                headline,
+                $"RepositoryPath={tempDir}",
+                $"TempPath={Path.GetTempPath()}",
+                $"Events ({lines.Length} recorded, last {Math.Min(lines.Length, MaxDiagnosticLines)} shown):",
+            }.Concat(shown)
+        );
+    }
+
     [Fact]
     public void File_History_Works()
     {
+        var diagnostics = new ConcurrentQueue<string>();
+
         var tempFile = CreateRandomFile();
-        FileStage(tempFile, NoOpCallback);
-        RevisionCommit(NoOpCallback);
+        var result = FileStage(tempFile, DiagnosticCallback("stage", diagnostics));
+        Assert.True(result == 0, FailureReport("FileStage", result, diagnostics));
 
-        var historyPaths = new List<string>();
+        result = RevisionCommit(DiagnosticCallback("commit", diagnostics));
+        Assert.True(result == 0, FailureReport("RevisionCommit", result, diagnostics));
 
-        var callback = new LoreEventCallbackConfig
-        {
-            Func = (LoreEventFFI loreEvent, ulong userContext) =>
+        // Concurrent for the same reason as `diagnostics`: lorelib may invoke
+        // the callback on its own threads.
+        var historyPaths = new ConcurrentQueue<string>();
+        var callback = DiagnosticCallback(
+            "history",
+            diagnostics,
+            loreEvent =>
             {
                 if (loreEvent.Tag == LoreEventTag.FILE_HISTORY)
                 {
                     var historyEvent = loreEvent.GetData<LoreFileHistoryEventDataFFI>();
-                    historyPaths.Add(historyEvent.Path);
+                    historyPaths.Enqueue(historyEvent.Path);
                 }
             }
-        };
+        );
 
         var args = new LoreFileHistoryArgs { Path = tempFile };
-        var result = LoreFileHistory(globalArgs, args, callback);
+        result = LoreFileHistory(globalArgs, args, callback);
 
-        Assert.Equal(0, result);
-        Assert.Contains(Path.GetFileName(tempFile), historyPaths);
+        Assert.True(result == 0, FailureReport("LoreFileHistory", result, diagnostics));
+
+        var expectedPath = Path.GetFileName(tempFile);
+        var receivedPaths = historyPaths.ToArray();
+        Assert.True(
+            receivedPaths.Contains(expectedPath),
+            FailureReport(
+                $"LoreFileHistory returned 0 but no FILE_HISTORY event named \"{expectedPath}\". "
+                    + $"Received {receivedPaths.Length} path(s): [{string.Join(", ", receivedPaths)}].",
+                diagnostics
+            )
+        );
     }
 
     [Fact]

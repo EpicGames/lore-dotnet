@@ -21,14 +21,34 @@ argument.
 - **With argument** (e.g. `lore://localhost`) → online run. The example also
   pushes the revision and clones the repository back.
 
+Both projects target `net9.0` and `net10.0`, so `dotnet run` needs
+`--framework` to pick one. Pass it, and any other `dotnet run` option, before
+`--`, which separates `dotnet run` options from the example's own arguments.
+
+With the .NET 10 SDK:
+
 ```bash
 # Offline runs
-dotnet run --project examples/example
-dotnet run --project examples/example-native
+dotnet run --project examples/example --framework net10.0
+dotnet run --project examples/example-native --framework net10.0
 
 # Online runs against a local server
-dotnet run --project examples/example -- lore://localhost
-dotnet run --project examples/example-native -- lore://localhost
+dotnet run --project examples/example --framework net10.0 -- lore://localhost
+dotnet run --project examples/example-native --framework net10.0 -- lore://localhost
+```
+
+With the .NET 9 SDK, which cannot build `net10.0`, also limit the build to
+`net9.0` (see
+[Choosing a target framework](../README.md#choosing-a-target-framework)):
+
+```bash
+# Offline runs
+dotnet run --project examples/example -p:TargetFrameworks=net9.0 --framework net9.0
+dotnet run --project examples/example-native -p:TargetFrameworks=net9.0 --framework net9.0
+
+# Online runs against a local server
+dotnet run --project examples/example -p:TargetFrameworks=net9.0 --framework net9.0 -- lore://localhost
+dotnet run --project examples/example-native -p:TargetFrameworks=net9.0 --framework net9.0 -- lore://localhost
 ```
 
 These examples do not perform authentication. If the remote requires it, run

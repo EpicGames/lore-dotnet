@@ -89,13 +89,33 @@ For comprehensive examples, see the [examples directory](https://github.com/Epic
 git clone https://github.com/EpicGames/lore-dotnet
 ```
 
-2. Download .NET from https://dotnet.microsoft.com/en-us/download
+2. Install the .NET 9 SDK or the .NET 10 SDK from https://dotnet.microsoft.com/en-us/download
+
+<a id="choosing-a-target-framework"></a>
+Every project in this repository targets both `net9.0` and `net10.0`. How you build depends on which SDK you have:
+
+| SDK | Commands |
+|---|---|
+| .NET 10 | Builds both frameworks. Pass `--framework net10.0` to `dotnet run`; `net9.0` also works if a .NET 9 runtime is installed. `dotnet test` runs both frameworks, so it also needs a .NET 9 runtime (or add `--framework net10.0` to run only one). |
+| .NET 9 | Cannot build `net10.0`, and restore evaluates every target framework even when you pass `--framework net9.0`. Add `-p:TargetFrameworks=net9.0` to every `dotnet run`, `dotnet test` and `dotnet build` command, and keep `--framework net9.0` on `dotnet run`. |
+
+For example, with the .NET 9 SDK:
+
+```bash
+dotnet run --project examples/example/example.csproj -p:TargetFrameworks=net9.0 --framework net9.0
+dotnet test LoreVcs.Tests -p:TargetFrameworks=net9.0
+```
+
+Packing release packages (`dotnet pack`) should produce both frameworks, so use the .NET 10 SDK for it.
+
 3. Install CSharpier
 
 ```bash
 dotnet new tool-manifest
 dotnet tool install csharpier
 ```
+
+If `dotnet-tools.json` already exists (for example, you've run the step above before), `dotnet new tool-manifest` fails because the file is already there. Run `dotnet tool restore` instead to install the pinned version.
 
 4. Create a virtual environment and activate it:
 
@@ -157,9 +177,13 @@ If you change anything under `generator/templates` or pull a new Lore pre-built 
 
 The example projects reference LoreVcs via [ProjectReference](https://github.com/EpicGames/lore-dotnet/blob/main/examples/example/example.csproj#L10), so they pick up the freshly built assembly and the host's native library directly from your working tree. No runtime identifier is needed as the native library is copied next to the build output.
 
+The examples target both `net9.0` and `net10.0`, so `dotnet run` needs `--framework` to pick one. With the .NET 10 SDK:
+
 ```bash
-dotnet run --project examples/example/example.csproj
+dotnet run --project examples/example/example.csproj --framework net10.0
 ```
+
+With the .NET 9 SDK, add `-p:TargetFrameworks=net9.0` and use `--framework net9.0` (see [step 2](#choosing-a-target-framework)).
 
 Replace `example` with `example-native` to run the low-level native example. See [examples/README.md](https://github.com/EpicGames/lore-dotnet/blob/main/examples/README.md) for offline/online run modes and local server setup.
 
@@ -171,10 +195,12 @@ Run the [Get the Lore library](#get-the-lore-library) and [Generate the C# bindi
 dotnet test LoreVcs.Tests --logger "console;verbosity=detailed"
 ```
 
+This runs the tests on both `net9.0` and `net10.0`. With the .NET 9 SDK, add `-p:TargetFrameworks=net9.0` (see [step 2](#choosing-a-target-framework)).
+
 ### Format
 
 Format the code with CSharpier (installed during [Set up your dev environment](#set-up-your-dev-environment)). Run it before opening a PR so the source stays consistently formatted for users.
 
 ```bash
-dotnet csharpier .
+dotnet csharpier format .
 ```

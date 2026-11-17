@@ -6,7 +6,11 @@ requests are welcome in this repository.
 
 ## Prerequisites
 
-- **[.NET 9 SDK](https://dotnet.microsoft.com/download)**
+- **[.NET 9 SDK or .NET 10 SDK](https://dotnet.microsoft.com/download)**. The
+  projects target both `net9.0` and `net10.0`. With the .NET 9 SDK, add
+  `-p:TargetFrameworks=net9.0` to `dotnet build`, `dotnet run` and `dotnet test`,
+  and use the .NET 10 SDK for `dotnet pack`. See
+  [Choosing a target framework](README.md#choosing-a-target-framework).
 - **Python 3.10+** with [uv](https://github.com/astral-sh/uv) for dependency management
 - **`LORE_BUILD_PATH`** — env var pointing to a local Lore native library build from source:
   ```sh
@@ -40,10 +44,14 @@ dotnet new tool-manifest
 dotnet tool install csharpier
 ```
 
+If `dotnet-tools.json` already exists (for example, you've run the step above
+before), `dotnet new tool-manifest` fails because the file is already there.
+Run `dotnet tool restore` instead to install the pinned version.
+
 Then run before committing:
 
 ```sh
-dotnet csharpier .
+dotnet csharpier format .
 ```
 
 ## Before you code
