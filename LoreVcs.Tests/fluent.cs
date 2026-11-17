@@ -682,7 +682,7 @@ public class LoreFluentAPITests
     }
 
     [Fact]
-    public void Complete_And_End_Events_Emitted_For_All_Methods()
+    public async Task Complete_And_End_Events_Emitted_For_All_Methods()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
 
@@ -711,11 +711,9 @@ public class LoreFluentAPITests
         var waitAsyncArgs = new LoreGlobalArgs { Offline = true, RepositoryPath = Path.Combine(tempDir, "waitAsync") };
         var waitAsyncEvents = new ConcurrentQueue<LoreEvent>();
         var repoUrl3 = Guid.NewGuid().ToString();
-        Lore.RepositoryCreate(waitAsyncArgs, new LoreRepositoryCreateArgs { RepositoryUrl = repoUrl3 })
+        await Lore.RepositoryCreate(waitAsyncArgs, new LoreRepositoryCreateArgs { RepositoryUrl = repoUrl3 })
             .Callback((loreEvent, userContext) => { waitAsyncEvents.Enqueue(loreEvent.Clone()); })
-            .WaitAsync()
-            .GetAwaiter()
-            .GetResult();
+            .WaitAsync();
 
         Assert.Contains(waitAsyncEvents, e => e is LoreCompleteEventData);
         Assert.Contains(waitAsyncEvents, e => e is LoreEndEventData);
@@ -723,10 +721,8 @@ public class LoreFluentAPITests
         // collectAsync
         var collectAsyncArgs = new LoreGlobalArgs { Offline = true, RepositoryPath = Path.Combine(tempDir, "collectAsync") };
         var repoUrl4 = Guid.NewGuid().ToString();
-        var collectAsyncEvents = Lore.RepositoryCreate(collectAsyncArgs, new LoreRepositoryCreateArgs { RepositoryUrl = repoUrl4 })
-            .CollectAsync()
-            .GetAwaiter()
-            .GetResult();
+        var collectAsyncEvents = await Lore.RepositoryCreate(collectAsyncArgs, new LoreRepositoryCreateArgs { RepositoryUrl = repoUrl4 })
+            .CollectAsync();
 
         Assert.Contains(collectAsyncEvents, e => e is LoreCompleteEventData);
         Assert.Contains(collectAsyncEvents, e => e is LoreEndEventData);
