@@ -75,7 +75,7 @@ the result is:
             {% set field_name = field.1 %}
 
             {% set prop_type = cs_map[field_type] %}
-            {% if field_type in ["lore_hash_t", "lore_context_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t"] %}
+            {% if field_type in ["lore_hash_t", "lore_context_t", "lore_partition_t", "lore_branch_id_t", "lore_scope_id_t", "lore_repository_id_t"] %}
                 {% set prop_type = pascal_case(field_type.removesuffix("_t")) %}
             {% endif %}
 
@@ -93,7 +93,7 @@ the result is:
                 }
             {% else %}
                 public {{ prop_type }} {{ pascal_case(field_name) }} {
-                    {% if field_type in blit_types and field_type not in ["lore_hash_t", "lore_context_t", "lore_branch_point_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t", "lore_instance_id_t", "lore_address_t", "lore_fragment_t", "lore_metadata_t"] %}
+                    {% if field_type in blit_types and field_type not in ["lore_hash_t", "lore_context_t", "lore_branch_point_t", "lore_partition_t", "lore_branch_id_t", "lore_scope_id_t", "lore_repository_id_t", "lore_instance_id_t", "lore_address_t", "lore_fragment_t", "lore_metadata_t"] %}
                         set {
                             {{ utils.escape_reserved_word(field_name) }}.Dispose();
                             {{ utils.escape_reserved_word(field_name) }} = value;

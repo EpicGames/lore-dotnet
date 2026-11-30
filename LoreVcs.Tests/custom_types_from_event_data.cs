@@ -8,22 +8,6 @@ namespace LoreVcs.Tests;
 public class LoreCustomTypesFromEventDataTests
 {
     [Fact]
-    public void LoreErrorEventData_Works()
-    {
-        var eventData = new LoreErrorEventData
-        {
-            ErrorType = 0,
-            ErrorInner = "LORE error"
-        };
-
-        Assert.Equal(LoreEventTag.ERROR, eventData.Tag);
-        Assert.Equal((uint)0, eventData.ErrorType);
-        Assert.IsType<string>(eventData.ErrorInner);
-        Assert.Equal("LORE error", eventData.ErrorInner);
-        Assert.Equal(10, eventData.ErrorInner.Length);
-    }
-
-    [Fact]
     public void LoreMetadataEventData_Works()
     {
         var builder = new LoreMetadataBuilder

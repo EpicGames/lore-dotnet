@@ -42,6 +42,10 @@ The result is:
 {% for struct_name, struct_fields in symbols.events.items() %}
     {% if struct_name not in hardcoded_blit_classes %}
         {% set class_name = pascal_case(struct_name.removesuffix("_t")) %}
+        {# A struct carried by several tags (e.g. lore_scope_event_data_t) can't
+           derive its tag from its name, so its instances take the tag of the
+           event they were read from. #}
+        {% set shared_tag = (event_data_types.values() | select("equalto", struct_name) | list | length) > 1 %}
         [StructLayout(LayoutKind.Sequential)]
         internal unsafe struct _{{ class_name }}
         {
@@ -76,7 +80,7 @@ The result is:
                 {% endif %}
 
                 {% set prop_type = cs_map[field_type] %}
-                {% if field_type in ["lore_hash_t", "lore_context_t", "lore_fragment_t", "lore_address_t", "lore_metadata_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t", "lore_instance_id_t"]
+                {% if field_type in ["lore_hash_t", "lore_context_t", "lore_fragment_t", "lore_address_t", "lore_metadata_t", "lore_partition_t", "lore_branch_id_t", "lore_scope_id_t", "lore_repository_id_t", "lore_instance_id_t"]
                     or field_type.endswith("event_data_array_t") %}
                     {% set prop_type = pascal_case(field_type.removesuffix("_t")) %}
                 {% endif %}
@@ -104,7 +108,7 @@ The result is:
                         {% set field_name = "ref " + field_name %}
                     {% endif %}
                     public {{ prop_type }} {{ prop_name }} {
-                        {% if field_type in blit_types and field_type not in ["lore_hash_t", "lore_context_t", "lore_fragment_t", "lore_address_t", "lore_metadata_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
+                        {% if field_type in blit_types and field_type not in ["lore_hash_t", "lore_context_t", "lore_fragment_t", "lore_address_t", "lore_metadata_t", "lore_partition_t", "lore_branch_id_t", "lore_scope_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
                             get => {{ pascal_case(field_type.removesuffix("_t")) }}.ToNative({{ field_name }});
                         {% else %}
                             get => {{ field_name }};
@@ -119,13 +123,25 @@ The result is:
             private _{{ class_name }}* loreEvent;
             private bool disposed = false;
             private LoreFfiLifetime? lifetime;
+            {% if shared_tag %}
+                private readonly LoreEventTag tag;
 
-            private {{ class_name }}FFI(_{{ class_name }}* input)
-            {
-                loreEvent = input;
-            }
+                private {{ class_name }}FFI(_{{ class_name }}* input, LoreEventTag tag)
+                {
+                    loreEvent = input;
+                    this.tag = tag;
+                }
 
-            internal static {{ class_name }}FFI From(_{{ class_name }}* input) => new {{ class_name }}FFI(input);
+                internal static {{ class_name }}FFI From(_{{ class_name }}* input, LoreEventTag tag) => new {{ class_name }}FFI(input, tag);
+            {% else %}
+
+                private {{ class_name }}FFI(_{{ class_name }}* input)
+                {
+                    loreEvent = input;
+                }
+
+                internal static {{ class_name }}FFI From(_{{ class_name }}* input) => new {{ class_name }}FFI(input);
+            {% endif %}
 
             internal void AttachLifetime(LoreFfiLifetime? input) => lifetime = input;
 
@@ -155,7 +171,7 @@ The result is:
 
                 {% set prop_type = cs_map[field_type] %}
 
-                {% if field_type in ["lore_hash_t", "lore_context_t", "lore_fragment_t", "lore_address_t", "lore_metadata_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
+                {% if field_type in ["lore_hash_t", "lore_context_t", "lore_fragment_t", "lore_address_t", "lore_metadata_t", "lore_partition_t", "lore_branch_id_t", "lore_scope_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
                     {% set prop_type = pascal_case(field_type.removesuffix("_t")) %}
                 {% endif %}
 
@@ -219,7 +235,8 @@ The result is:
                 BeginPropertyAccess();
                 try
                 {
-                return new {{ class_name }}
+                return new {{ class_name }}{% if shared_tag %}(tag){% endif %}
+
                 {
                     {% for field in struct_fields %}
                         {% set field_type = field.0 %}
@@ -230,7 +247,7 @@ The result is:
                             {% set field_type = field_type.removesuffix("_t") + "_array_t" %}
                         {% endif %}
 
-                        {% if field_type in ["lore_hash_t", "lore_context_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
+                        {% if field_type in ["lore_hash_t", "lore_context_t", "lore_partition_t", "lore_branch_id_t", "lore_scope_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
                             {{ pascal_case(field_name) }} = {{ pascal_case(field_name) }}.Data,
                         {# from_ffi_struct_types covers every struct generated by types.ji
                            (e.g. lore_error_detail_t): their FFI getters return the struct
@@ -285,8 +302,12 @@ The result is:
                 {% endif %}
             {% endfor %}
 
-            {% set tag = struct_name.removeprefix("lore_").removesuffix("_event_data_t") %}
-            public {{ class_name }}() : base(LoreEventTag.{{ tag.upper() }}) {}
+            {% if shared_tag %}
+                public {{ class_name }}(LoreEventTag tag) : base(tag) {}
+            {% else %}
+                {% set tag = struct_name.removeprefix("lore_").removesuffix("_event_data_t") %}
+                public {{ class_name }}() : base(LoreEventTag.{{ tag.upper() }}) {}
+            {% endif %}
 
             {# Fields produced by the FFI Clone() own unmanaged memory (deep-cloned
                strings and arrays), so classes holding such fields free them on
@@ -347,13 +368,15 @@ internal unsafe struct _LoreEvent
     }
 
     {% for value, number in symbols.enums["lore_event_tag_t"] %}
-        {% set type = pascal_case("lore_" + value.lower() + "_event_data") %}
+        {% set struct_name = event_data_types[value] %}
+        {% set type = pascal_case(struct_name.removesuffix("_t")) %}
         {% set name = pascal_case(value) %}
+        {% set shared_tag = (event_data_types.values() | select("equalto", struct_name) | list | length) > 1 %}
         public {{ type }}FFI {{ name}} {
             get {
                 fixed(_{{ type }}* ptr = &{{ value.lower() }})
                 {
-                    return {{ type }}FFI.From(ptr);
+                    return {{ type }}FFI.From(ptr{% if shared_tag %}, LoreEventTag.{{ value }}{% endif %});
                 }
             }
         }
@@ -529,7 +552,7 @@ public unsafe sealed class LoreEventFFI : IDisposable
         try
         {
             {% for value, number in symbols.enums["lore_event_tag_t"] %}
-                {% set T = pascal_case("lore_" + value.lower() + "_event_data") %}
+                {% set T = pascal_case(event_data_types[value].removesuffix("_t")) %}
                 {% set type = pascal_case(value) %}
                 if (typeof(T) == typeof({{ T }}FFI) && Tag == LoreEventTag.{{ value.upper() }})
                 {
@@ -553,7 +576,7 @@ public unsafe sealed class LoreEventFFI : IDisposable
         try
         {
             {% for value, number in symbols.enums["lore_event_tag_t"] %}
-                {% set T = pascal_case("lore_" + value.lower() + "_event_data") %}
+                {% set T = pascal_case(event_data_types[value].removesuffix("_t")) %}
                 {% set type = pascal_case(value) %}
                 if (Tag == LoreEventTag.{{ value.upper() }})
                 {

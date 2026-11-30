@@ -64,6 +64,7 @@ SEED_CS_MAP = {
     "lore_context_t": "byte[]",
     "lore_partition_t": "byte[]",
     "lore_branch_id_t": "byte[]",
+    "lore_scope_id_t": "byte[]",
     "lore_repository_id_t": "byte[]",
     "lore_metadata_t": "LoreMetadata",
     "lore_revision_sync_progress_event_data_t": "_LoreRevisionSyncProgressEventData",
@@ -81,6 +82,7 @@ SEED_BLIT_TYPES = [
     "lore_context_t",
     "lore_partition_t",
     "lore_branch_id_t",
+    "lore_scope_id_t",
     "lore_repository_id_t",
     "lore_hash_t",
     "lore_hash_array_t",
@@ -102,6 +104,7 @@ SEED_HARDCODED_BLIT_CLASSES = [
     "lore_context_t",
     "lore_partition_t",
     "lore_branch_id_t",
+    "lore_scope_id_t",
     "lore_repository_id_t",
     "lore_metadata_t",
     "lore_event_callback_config_t",
@@ -247,6 +250,20 @@ def detect_array_types(types_dict, enums_dict):
     return detected
 
 
+def _event_data_types(visitor):
+    """Event tag value (e.g. `SCOPE_CREATE`) -> C type of its data struct.
+
+    Read from the data union in `lore_event_t`, whose members are named after
+    the tags. Several tags can share one struct (the `SCOPE_*` tags all carry
+    `lore_scope_event_data_t`), so the type can't be derived from the tag name.
+    """
+    return {
+        name.upper(): c_type
+        for c_type, name, _, _ in visitor.types.get("lore_event_t", [])
+        if c_type.endswith("_event_data_t")
+    }
+
+
 def build_augmented(visitor):
     """Return augmented copies of the seed registries plus the array_types list."""
     array_types = detect_array_types(visitor.types, visitor.enums)
@@ -318,4 +335,5 @@ def build_augmented(visitor):
         "registered_callback_functions": REGISTERED_CALLBACK_FUNCTIONS,
         "array_types": array_types,
         "event_array_types": event_array_types,
+        "event_data_types": _event_data_types(visitor),
     }

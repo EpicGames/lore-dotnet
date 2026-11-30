@@ -544,12 +544,6 @@ public class LoreFileCommandExtendedTest : LoreBaseTest
                             $"[{phase}] LOG {log.Level} {log.Location}: {log.Message}"
                         );
                         break;
-                    case LoreEventTag.ERROR:
-                        var error = loreEvent.GetData<LoreErrorEventDataFFI>();
-                        diagnostics.Enqueue(
-                            $"[{phase}] ERROR type={error.ErrorType}: {error.ErrorInner}"
-                        );
-                        break;
                     case LoreEventTag.COMPLETE:
                         var complete = loreEvent.GetData<LoreCompleteEventDataFFI>();
                         var detail = complete.Error;

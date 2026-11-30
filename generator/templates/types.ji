@@ -313,6 +313,56 @@ public unsafe struct LoreBranchId : IDisposable
 }
 
 [StructLayout(LayoutKind.Sequential)]
+public unsafe struct LoreScopeId : IDisposable
+{
+    public const int dataSize = 16;
+    public fixed byte data[dataSize];
+
+    public LoreScopeId(byte[] input)
+    {
+        if (input == null)
+        {
+            Console.WriteLine("Input is null. Returning default.");
+            return;
+        }
+
+        fixed(byte* src = input)
+        fixed (byte* dst = data)
+        {
+            if (input.Length > dataSize)
+            {
+                Console.WriteLine("Input length bigger than expected. Truncating.");
+                Buffer.MemoryCopy(src, dst, dataSize, dataSize);
+                return;
+            }
+
+            if (input.Length < dataSize)
+            {
+                Console.WriteLine("Input length smaller than expected. Padding with default.");
+            }
+            Buffer.MemoryCopy(src, dst, dataSize, input.Length);
+        }
+    }
+
+    public static implicit operator LoreScopeId(byte[] input)
+    {
+        return new LoreScopeId(input);
+    }
+
+    public byte[] Data {
+        get {
+            fixed(byte* buffer = data)
+            {
+                var buffer_view = new ReadOnlySpan<byte>(buffer, dataSize);
+                return buffer_view.ToArray();
+            }
+        }
+    }
+
+    public void Dispose() {}
+}
+
+[StructLayout(LayoutKind.Sequential)]
 public unsafe struct LoreRepositoryId : IDisposable
 {
     public const int dataSize = 16;
@@ -670,7 +720,7 @@ public class LoreEventCallbackConfig{
                 {% endif %}
 
                 {% set prop_type = cs_map[field_type] %}
-                {% if field_type in ["lore_hash_t", "lore_context_t", "lore_branch_point_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
+                {% if field_type in ["lore_hash_t", "lore_context_t", "lore_branch_point_t", "lore_partition_t", "lore_branch_id_t", "lore_scope_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
                     {% set prop_type = pascal_case(field_type.removesuffix("_t")) %}
                 {% endif %}
 
@@ -688,7 +738,7 @@ public class LoreEventCallbackConfig{
                     }
                 {% else %}
                     public {{ prop_type }} {{ pascal_case(field_name) }} {
-                        {% if field_type in blit_types and field_type not in ["lore_hash_t", "lore_context_t", "lore_branch_point_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t", "lore_instance_id_t", "lore_address_t", "lore_fragment_t", "lore_metadata_t"] %}
+                        {% if field_type in blit_types and field_type not in ["lore_hash_t", "lore_context_t", "lore_branch_point_t", "lore_partition_t", "lore_branch_id_t", "lore_scope_id_t", "lore_repository_id_t", "lore_instance_id_t", "lore_address_t", "lore_fragment_t", "lore_metadata_t"] %}
                             set {
                                 {{ utils.escape_reserved_word(field_name) }}.Dispose();
                                 {{ utils.escape_reserved_word(field_name) }} = value;
