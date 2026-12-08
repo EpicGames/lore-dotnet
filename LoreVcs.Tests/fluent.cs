@@ -1131,4 +1131,45 @@ public class LoreFluentAPITests
             await Lore.StorageClose(globalArgs, closeArgs).WaitAsync();
         }
     }
+
+    [Fact]
+    public void Cancelled_Token_Cancels_Fluent_Call()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Directory.CreateDirectory(tempDir);
+
+        var createArgs = new LoreGlobalArgs { Offline = true, RepositoryPath = tempDir };
+        var repositoryArgs = new LoreRepositoryCreateArgs { RepositoryUrl = repositoryUrl };
+        Assert.Equal(0, Lore.RepositoryCreate(createArgs, repositoryArgs).Wait());
+
+        var token = Lore.CancelTokenCreate();
+        Assert.NotEqual(0u, token);
+        try
+        {
+            Lore.Cancel(token);
+
+            var argsWithToken = new LoreGlobalArgs
+            {
+                Offline = true,
+                RepositoryPath = tempDir,
+                CancelToken = token,
+            };
+
+            var error = Assert.Throws<LoreError>(
+                () => Lore.RepositoryStatus(argsWithToken, new LoreRepositoryStatusArgs()).Wait()
+            );
+            Assert.Equal((int)LoreErrorCode.CANCELLED, error.ReturnCode);
+            Assert.NotNull(error.ErrorDetail);
+            Assert.Equal((int)LoreErrorCode.CANCELLED, error.ErrorDetail.ErrorCode);
+        }
+        finally
+        {
+            Lore.CancelTokenDestroy(token);
+            Lore.RepositoryRelease(createArgs, new LoreRepositoryReleaseArgs()).Wait();
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
 }

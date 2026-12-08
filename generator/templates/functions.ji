@@ -283,6 +283,30 @@ public static class Native
     [DllImport(LORELIB, CallingConvention=CallingConvention.Cdecl)]
     internal static extern int lore_set_compression_level(int level);
 
+    public static uint LoreCancelTokenCreate()
+    {
+        return lore_cancel_token_create();
+    }
+
+    [DllImport(LORELIB, CallingConvention=CallingConvention.Cdecl)]
+    internal static extern uint lore_cancel_token_create();
+
+    public static void LoreCancel(uint token)
+    {
+        lore_cancel(token);
+    }
+
+    [DllImport(LORELIB, CallingConvention=CallingConvention.Cdecl)]
+    internal static extern void lore_cancel(uint token);
+
+    public static void LoreCancelTokenDestroy(uint token)
+    {
+        lore_cancel_token_destroy(token);
+    }
+
+    [DllImport(LORELIB, CallingConvention=CallingConvention.Cdecl)]
+    internal static extern void lore_cancel_token_destroy(uint token);
+
     public unsafe static int LoreShutdown()
     {
         return lore_shutdown();

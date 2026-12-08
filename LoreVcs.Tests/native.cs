@@ -1538,3 +1538,49 @@ public class LoreStorageCommandTest : LoreBaseTest
         }
     }
 }
+
+public class LoreCancelTokenTest : LoreBaseTest
+{
+    [Fact]
+    public void Cancelled_Token_Cancels_Native_Call()
+    {
+        var token = LoreCancelTokenCreate();
+        Assert.NotEqual(0u, token);
+        try
+        {
+            LoreCancel(token);
+
+            int? completeStatus = null;
+            int? errorCode = null;
+            var callback = new LoreEventCallbackConfig
+            {
+                Func = (LoreEventFFI loreEvent, ulong _) =>
+                {
+                    if (loreEvent.Tag == LoreEventTag.COMPLETE)
+                    {
+                        var complete = loreEvent.GetData<LoreCompleteEventDataFFI>();
+                        completeStatus = complete.Status;
+                        errorCode = complete.Error.ErrorCode;
+                    }
+                }
+            };
+
+            using var argsWithToken = new LoreGlobalArgs
+            {
+                Offline = true,
+                RepositoryPath = tempDir,
+                CancelToken = token,
+            };
+            using var statusArgs = new LoreRepositoryStatusArgs();
+
+            var result = LoreRepositoryStatus(argsWithToken, statusArgs, callback);
+            Assert.Equal((int)LoreErrorCode.CANCELLED, result);
+            Assert.Equal((int)LoreErrorCode.CANCELLED, completeStatus);
+            Assert.Equal((int)LoreErrorCode.CANCELLED, errorCode);
+        }
+        finally
+        {
+            LoreCancelTokenDestroy(token);
+        }
+    }
+}

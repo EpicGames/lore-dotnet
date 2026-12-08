@@ -449,6 +449,21 @@ public sealed class Lore
         return LoreSetCompressionLevel(level);
     }
 
+    public static uint CancelTokenCreate()
+    {
+        return LoreCancelTokenCreate();
+    }
+
+    public static void Cancel(uint token)
+    {
+        LoreCancel(token);
+    }
+
+    public static void CancelTokenDestroy(uint token)
+    {
+        LoreCancelTokenDestroy(token);
+    }
+
     public static void Shutdown()
     {
         var result = LoreShutdown();

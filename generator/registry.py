@@ -73,6 +73,7 @@ SEED_CS_MAP = {
     "lore_bytes_t": "byte[]",
     "lore_store_t": "LoreStore",
     "lore_node_id_t": "uint",
+    "lore_cancel_token_t": "uint",
 }
 
 
@@ -125,6 +126,9 @@ UNCOMMON_FUNCTIONS = [
     "lore_set_thread_limit",
     "lore_set_compression_mode",
     "lore_set_compression_level",
+    "lore_cancel_token_create",
+    "lore_cancel",
+    "lore_cancel_token_destroy",
 ]
 
 
